@@ -14,7 +14,7 @@ coif            == 0.0.1
 commonpy        == 1.9.5
 expiringdict    == 1.2.2
 humanize        == 4.2.3
-lru-dict        == 1.1.8
+lru-dict        == 1.4.1
 
 # Note: mod_wsgi is only needed by run-server. You can comment it out if you
 # are not using run-server and you run into problems installing it on your
