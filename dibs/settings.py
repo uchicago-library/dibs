@@ -55,8 +55,10 @@ class DIBSRepositoryIni(RepositoryIni):
         self.section = section
         self.parser = ConfigParser()
         log(f'reading ini file {source}')
+        # Note: ConfigParser.readfp() was removed in Python 3.12; read_file()
+        # is the drop-in replacement (available since Python 3.2).
         with open(source, encoding = encoding) as file_:
-            self.parser.readfp(file_)
+            self.parser.read_file(file_)
 
 
     def __contains__(self, key):

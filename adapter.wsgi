@@ -13,7 +13,7 @@ from   os import chdir
 from   os.path import realpath, dirname
 from   sidetrack import log, set_debug
 import sys
-from   werkzeug.wsgi import get_host, get_script_name
+from   werkzeug.wsgi import get_host
 
 # The following sets the default directory to the current app's directory, so
 # that imports and calls to config(...) work as expected.  It also prevents a
@@ -74,7 +74,9 @@ def dibs_application(env, start_response):
         # property on the dibs Bottle object so our server code can read it.
         scheme = env.get('wsgi.url_scheme', '') or env.get('REQUEST_SCHEME', '')
         host   = get_host(env)
-        path   = get_script_name(env)
+        # Note: Werkzeug 3 removed get_script_name(); read SCRIPT_NAME from the
+        # environ directly. For ASCII script names this gives the same result.
+        path   = env.get('SCRIPT_NAME', '')
         dibs.base_url = f'{scheme}://{host}{path}'
         log(f'dibs.base_url = {dibs.base_url}')
 

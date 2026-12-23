@@ -23,6 +23,11 @@ lru-dict        == 1.4.1
 # `sudo apt install apache2-dev` and then try pip install mod_wsgi again.)
 mod-wsgi        == 5.0.2
 
+# Note: packaging is used directly by admin/run-server to check this file
+# against the installed packages. It is also pulled in indirectly by commonpy,
+# but run-server imports it directly, so it is declared explicitly here.
+packaging       == 26.4
+
 peewee          == 3.15.1
 Pillow          == 13.0.0
 plac            == 1.4.7
