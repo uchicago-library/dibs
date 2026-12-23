@@ -13,6 +13,7 @@ from   os import chdir
 from   os.path import realpath, dirname
 from   sidetrack import log, set_debug
 import sys
+from   threading import Lock
 from   werkzeug.wsgi import get_host
 
 # The following sets the default directory to the current app's directory, so
@@ -58,30 +59,42 @@ from dibs.settings import config
 # multiple threads (depending on the server configuration), which means this
 # module (adapter.wsgi) will be invoked multiple times.
 
-dibs._config_done = False
+# 4) Bottle 0.13 added a Bottle.__setattr__ that raises AttributeError if an
+# attribute is assigned more than once ("Attribute ... already defined. Plugin
+# conflict?").  So "base_url" and "_config_done" below must each be assigned
+# exactly once -- hence the hasattr() test rather than initializing
+# _config_done to False here at the module level.  Since mod_wsgi serves
+# requests on multiple threads, the assignments are done under a lock so that
+# two concurrent first requests cannot both try to set them.
+
+_config_lock = Lock()
 
 def dibs_application(env, start_response):
     '''DIBS wrapper around Bottle WSGI application.'''
-    if not dibs._config_done:
-        # VERBOSE in env overrides RUN_MODE which overrides settings.ini.
-        mode = env.get('RUN_MODE', '') or config('RUN_MODE', default = 'normal')
-        if env.get('VERBOSE', False) or mode == 'verbose':
-            set_debug(True, '-', show_package = True)
-            log('VERBOSE found in env')
+    if not hasattr(dibs, '_config_done'):
+        with _config_lock:
+            if not hasattr(dibs, '_config_done'):
+                # VERBOSE in env overrides RUN_MODE which overrides settings.ini.
+                mode = env.get('RUN_MODE', '') or config('RUN_MODE', default = 'normal')
+                if env.get('VERBOSE', False) or mode == 'verbose':
+                    set_debug(True, '-', show_package = True)
+                    log('VERBOSE found in env')
 
-        # Determine our base url and set it once. No sense in computing this
-        # on every call, because it won't change while running.  Set a custom
-        # property on the dibs Bottle object so our server code can read it.
-        scheme = env.get('wsgi.url_scheme', '') or env.get('REQUEST_SCHEME', '')
-        host   = get_host(env)
-        # Note: Werkzeug 3 removed get_script_name(); read SCRIPT_NAME from the
-        # environ directly. For ASCII script names this gives the same result.
-        path   = env.get('SCRIPT_NAME', '')
-        dibs.base_url = f'{scheme}://{host}{path}'
-        log(f'dibs.base_url = {dibs.base_url}')
+                # Determine our base url and set it once. No sense in computing
+                # this on every call, because it won't change while running. Set
+                # a custom property on the dibs Bottle object so our server code
+                # can read it.
+                scheme = env.get('wsgi.url_scheme', '') or env.get('REQUEST_SCHEME', '')
+                host   = get_host(env)
+                # Note: Werkzeug 3 removed get_script_name(); read SCRIPT_NAME
+                # from the environ directly. For ASCII script names this gives
+                # the same result.
+                path   = env.get('SCRIPT_NAME', '')
+                dibs.base_url = f'{scheme}://{host}{path}'
+                log(f'dibs.base_url = {dibs.base_url}')
 
-        # Mark this done.
-        dibs._config_done = True
+                # Mark this done.
+                dibs._config_done = True
 
     # Now call the real DIBS Bottle server to process the request.
     return dibs(env, start_response)
